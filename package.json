@@ -1,0 +1,16 @@
+{
+  "name": "web-vuln-scanner",
+  "version": "1.0.0",
+  "description": "Mini Web Vulnerability Scanner",
+  "main": "api/scan.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "node-fetch": "^2.7.0"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}

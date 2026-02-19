@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VulnScan // Web Vulnerability Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050810;
+      --bg2: #0a0f1e;
+      --bg3: #0d1428;
+      --border: #1a2540;
+      --accent: #00e5ff;
+      --accent2: #7b2fff;
+      --green: #00ff88;
+      --red: #ff3860;
+      --orange: #ff9500;
+      --yellow: #ffd60a;
+      --dim: #3a4a6a;
+      --text: #c8d8f0;
+      --text2: #6a7fa0;
+      --mono: 'Share Tech Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 229, 255, 0.015) 2px,
+        rgba(0, 229, 255, 0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    /* Grid bg */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      padding: 40px 0 30px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .logo-main {
+      font-family: var(--sans);
+      font-weight: 800;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: -1px;
+      color: var(--accent);
+      text-shadow: 0 0 30px rgba(0,229,255,0.4);
+    }
+
+    .logo-slash {
+      color: var(--accent2);
+      font-size: 28px;
+    }
+
+    .logo-sub {
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: clamp(12px, 2vw, 15px);
+      color: var(--text2);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .tagline {
+      font-size: 12px;
+      color: var(--text2);
+      letter-spacing: 1px;
+    }
+
+    .tagline span { color: var(--green); }
+
+    /* ── SCANNER INPUT ── */
+    .scan-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 24px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .scan-box::before {
+      content: '> SCAN_TARGET';
+      position: absolute;
+      top: -10px;
+      left: 16px;
+      background: var(--bg);
+      padding: 0 8px;
+      font-size: 11px;
+      color: var(--accent2);
+      letter-spacing: 2px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .input-prefix {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--accent);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      padding: 12px 12px 12px 30px;
+      border-radius: 3px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 0 16px rgba(0,229,255,0.1);
+    }
+
+    input[type="text"]::placeholder { color: var(--dim); }
+
+    .btn-scan {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 2px;
+      padding: 12px 24px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-scan::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.2s;
+      z-index: -1;
+    }
+
+    .btn-scan:hover { color: var(--bg); }
+    .btn-scan:hover::before { transform: scaleX(1); }
+    .btn-scan:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-scan:disabled::before { transform: scaleX(0); }
+
+    .disclaimer {
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--dim);
+    }
+    .disclaimer span { color: var(--orange); }
+
+    /* ── PROGRESS LOG ── */
+    #log-panel {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    #log-panel::before {
+      content: '> SCAN_LOG';
+      position: absolute;
+      top: -10px;
+      left: 16px;
+      background: var(--bg);
+      padding: 0 8px;
+      font-size: 11px;
+      color: var(--accent2);
+      letter-spacing: 2px;
+    }
+
+    #log-output {
+      font-size: 12px;
+      line-height: 1.8;
+      color: var(--text2);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    #log-output .log-line { display: block; }
+    #log-output .log-line::before { content: '$ '; color: var(--green); }
+    #log-output .log-ok::before { content: '✓ '; color: var(--green); }
+    #log-output .log-err::before { content: '✗ '; color: var(--red); }
+    #log-output .log-warn::before { content: '! '; color: var(--orange); }
+
+    .blink {
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ── SUMMARY ── */
+    #summary-panel {
+      display: none;
+      margin-bottom: 24px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 12px;
+    }
+
+    .summary-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .summary-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+    }
+
+    .summary-card.critical::after { background: var(--red); }
+    .summary-card.high::after { background: var(--orange); }
+    .summary-card.medium::after { background: var(--yellow); }
+    .summary-card.low::after { background: var(--green); }
+    .summary-card.pass::after { background: var(--accent); }
+
+    .summary-number {
+      font-family: var(--sans);
+      font-weight: 800;
+      font-size: 36px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .summary-card.critical .summary-number { color: var(--red); }
+    .summary-card.high .summary-number { color: var(--orange); }
+    .summary-card.medium .summary-number { color: var(--yellow); }
+    .summary-card.low .summary-number { color: var(--green); }
+    .summary-card.pass .summary-number { color: var(--accent); }
+
+    .summary-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text2);
+      text-transform: uppercase;
+    }
+
+    /* ── RESULTS ── */
+    #results-panel { display: none; }
+
+    .category-block {
+      margin-bottom: 20px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .category-header {
+      background: var(--bg3);
+      padding: 10px 16px;
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--accent2);
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .category-count {
+      font-size: 10px;
+      color: var(--dim);
+    }
+
+    .check-row {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: start;
+      transition: background 0.15s;
+    }
+
+    .check-row:last-child { border-bottom: none; }
+    .check-row:hover { background: rgba(0,229,255,0.02); }
+
+    .check-icon {
+      font-size: 14px;
+      line-height: 1.6;
+      width: 20px;
+      text-align: center;
+    }
+
+    .check-content { min-width: 0; }
+
+    .check-name {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .check-detail {
+      font-size: 11px;
+      color: var(--text2);
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .check-rec {
+      font-size: 11px;
+      color: var(--yellow);
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+    .check-rec::before { content: '↳ '; }
+
+    .severity-badge {
+      font-size: 9px;
+      letter-spacing: 1px;
+      padding: 2px 8px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .severity-critical { background: rgba(255,56,96,0.15); color: var(--red); border: 1px solid rgba(255,56,96,0.3); }
+    .severity-high { background: rgba(255,149,0,0.15); color: var(--orange); border: 1px solid rgba(255,149,0,0.3); }
+    .severity-medium { background: rgba(255,214,10,0.12); color: var(--yellow); border: 1px solid rgba(255,214,10,0.3); }
+    .severity-low { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.2); }
+    .severity-info { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.2); }
+
+    /* Status icons */
+    .status-fail { color: var(--red); }
+    .status-pass { color: var(--green); }
+    .status-warn { color: var(--orange); }
+    .status-info { color: var(--accent); }
+    .status-error { color: var(--red); }
+
+    /* ── FOOTER ── */
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--dim);
+      text-align: center;
+      line-height: 2;
+    }
+    footer span { color: var(--accent2); }
+
+    /* ── LOADING ANIMATION ── */
+    .scanner-animation {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--accent);
+      margin-top: 12px;
+    }
+
+    .scanner-animation.active { display: flex; }
+
+    .scan-bar {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      border-radius: 1px;
+      overflow: hidden;
+    }
+
+    .scan-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      width: 0%;
+      animation: scanProgress 3s ease-out forwards;
+    }
+
+    @keyframes scanProgress {
+      0% { width: 0%; }
+      70% { width: 85%; }
+      100% { width: 90%; }
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .input-row { flex-direction: column; }
+      .check-row { grid-template-columns: auto 1fr; }
+      .severity-badge { display: none; }
+    }
+
+    /* Error state */
+    .error-box {
+      display: none;
+      background: rgba(255,56,96,0.08);
+      border: 1px solid rgba(255,56,96,0.3);
+      border-radius: 4px;
+      padding: 16px;
+      color: var(--red);
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+
+    .error-box::before { content: '✗ ERROR: '; font-weight: bold; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <span class="logo-main">VulnScan</span>
+      <span class="logo-slash">//</span>
+    </div>
+    <div class="logo-sub">Web Vulnerability Scanner</div>
+    <div class="tagline" style="margin-top:8px">
+      <span>■</span> Deteksi celah XSS · Open Redirect · Header Misconfiguration · Sensitive Files · Cookie Flags
+    </div>
+  </header>
+
+  <!-- SCAN INPUT -->
+  <div class="scan-box">
+    <div class="input-row">
+      <div class="input-wrap">
+        <span class="input-prefix">$</span>
+        <input
+          type="text"
+          id="target-input"
+          placeholder="example.com atau https://example.com"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <button class="btn-scan" id="scan-btn" onclick="startScan()">
+        SCAN_NOW
+      </button>
+    </div>
+    <div class="scanner-animation" id="scan-animation">
+      <span>Scanning</span>
+      <div class="scan-bar"><div class="scan-fill"></div></div>
+      <span id="scan-pct">0%</span>
+    </div>
+    <div class="disclaimer">
+      <span>⚠</span> Hanya scan domain yang Anda miliki atau memiliki izin. Penggunaan tidak sah melanggar hukum.
+    </div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- LOG PANEL -->
+  <div id="log-panel">
+    <div id="log-output"></div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div id="summary-panel">
+    <div class="summary-grid">
+      <div class="summary-card critical">
+        <div class="summary-number" id="sum-critical">0</div>
+        <div class="summary-label">Critical</div>
+      </div>
+      <div class="summary-card high">
+        <div class="summary-number" id="sum-high">0</div>
+        <div class="summary-label">High</div>
+      </div>
+      <div class="summary-card medium">
+        <div class="summary-number" id="sum-medium">0</div>
+        <div class="summary-label">Medium</div>
+      </div>
+      <div class="summary-card low">
+        <div class="summary-number" id="sum-low">0</div>
+        <div class="summary-label">Low</div>
+      </div>
+      <div class="summary-card pass">
+        <div class="summary-number" id="sum-pass">0</div>
+        <div class="summary-label">Passed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results-panel"></div>
+
+  <footer>
+    VulnScan v1.0 &nbsp;|&nbsp; <span>Educational Use Only</span> &nbsp;|&nbsp;
+    Scan bersifat pasif dan tidak memodifikasi target &nbsp;|&nbsp;
+    Built with Node.js · Deployed on Vercel
+  </footer>
+</div>
+
+<script>
+  const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+  const STATUS_ICON = { fail: '✗', pass: '✓', warn: '!', info: 'i', error: '✗' };
+  const STATUS_CLASS = { fail: 'status-fail', pass: 'status-pass', warn: 'status-warn', info: 'status-info', error: 'status-error' };
+
+  let scanInterval;
+
+  function log(msg, type = 'line') {
+    const el = document.getElementById('log-output');
+    const span = document.createElement('span');
+    span.className = `log-line log-${type}`;
+    span.textContent = msg;
+    el.appendChild(span);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById('log-output').innerHTML = '';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('error-box').style.display = 'none';
+  }
+
+  function resetUI() {
+    hideError();
+    clearLog();
+    document.getElementById('log-panel').style.display = 'none';
+    document.getElementById('summary-panel').style.display = 'none';
+    document.getElementById('results-panel').style.display = 'none';
+    document.getElementById('results-panel').innerHTML = '';
+  }
+
+  async function startScan() {
+    const input = document.getElementById('target-input').value.trim();
+    if (!input) {
+      showError('Masukkan URL target terlebih dahulu.');
+      return;
+    }
+
+    resetUI();
+
+    const btn = document.getElementById('scan-btn');
+    btn.disabled = true;
+
+    // Show log
+    document.getElementById('log-panel').style.display = 'block';
+
+    // Animated logs
+    const logMessages = [
+      ['Menginisialisasi scanner...', 'line'],
+      [`Target: ${input}`, 'line'],
+      ['Memeriksa SSL/TLS...', 'line'],
+      ['Menganalisis security headers...', 'line'],
+      ['Testing XSS reflection...', 'line'],
+      ['Menguji open redirect parameters...', 'line'],
+      ['Memindai file sensitif...', 'line'],
+      ['Memeriksa cookie flags...', 'line'],
+      ['Mengompilasi hasil scan...', 'line'],
+    ];
+
+    let logIdx = 0;
+    const logTimer = setInterval(() => {
+      if (logIdx < logMessages.length) {
+        log(logMessages[logIdx][0], logMessages[logIdx][1]);
+        logIdx++;
+      }
+    }, 400);
+
+    // Progress animation
+    const anim = document.getElementById('scan-animation');
+    anim.classList.add('active');
+    // Reset and restart fill animation
+    const fill = anim.querySelector('.scan-fill');
+    fill.style.animation = 'none';
+    fill.offsetHeight; // reflow
+    fill.style.animation = '';
+
+    let pct = 0;
+    const pctEl = document.getElementById('scan-pct');
+    const pctTimer = setInterval(() => {
+      pct = Math.min(pct + Math.random() * 8, 90);
+      pctEl.textContent = Math.floor(pct) + '%';
+    }, 300);
+
+    try {
+      const response = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: input }),
+      });
+
+      const data = await response.json();
+
+      clearInterval(logTimer);
+      clearInterval(pctTimer);
+      pctEl.textContent = '100%';
+
+      if (!response.ok) {
+        showError(data.error || 'Scan gagal.');
+        anim.classList.remove('active');
+        btn.disabled = false;
+        return;
+      }
+
+      log('Scan selesai!', 'ok');
+      setTimeout(() => renderResults(data), 300);
+
+    } catch (err) {
+      clearInterval(logTimer);
+      clearInterval(pctTimer);
+      log('Koneksi gagal: ' + err.message, 'err');
+      showError('Gagal menghubungi scanner API. Pastikan deployment berjalan.');
+    }
+
+    anim.classList.remove('active');
+    btn.disabled = false;
+  }
+
+  function renderResults(data) {
+    // Summary
+    const s = data.summary;
+    document.getElementById('sum-critical').textContent = s.critical;
+    document.getElementById('sum-high').textContent = s.high;
+    document.getElementById('sum-medium').textContent = s.medium;
+    document.getElementById('sum-low').textContent = s.low;
+    document.getElementById('sum-pass').textContent = s.pass;
+    document.getElementById('summary-panel').style.display = 'block';
+
+    // Results
+    const panel = document.getElementById('results-panel');
+    panel.style.display = 'block';
+
+    for (const cat of data.results) {
+      if (!cat.checks || cat.checks.length === 0) continue;
+
+      const block = document.createElement('div');
+      block.className = 'category-block';
+
+      const failCount = cat.checks.filter(c => c.status === 'fail').length;
+      block.innerHTML = `
+        <div class="category-header">
+          <span>// ${cat.category}</span>
+          <span class="category-count">${cat.checks.length} checks · ${failCount} issues</span>
+        </div>
+      `;
+
+      for (const check of cat.checks) {
+        const row = document.createElement('div');
+        row.className = 'check-row';
+
+        const icon = STATUS_ICON[check.status] || '?';
+        const iconClass = STATUS_CLASS[check.status] || '';
+        const sevClass = `severity-${check.severity}`;
+        const sevLabel = check.severity.toUpperCase();
+
+        row.innerHTML = `
+          <div class="check-icon ${iconClass}">${icon}</div>
+          <div class="check-content">
+            <div class="check-name">${escHtml(check.name)}</div>
+            <div class="check-detail">${escHtml(check.detail || '')}</div>
+            ${check.recommendation ? `<div class="check-rec">${escHtml(check.recommendation)}</div>` : ''}
+          </div>
+          <div>
+            <span class="severity-badge ${sevClass}">${sevLabel}</span>
+          </div>
+        `;
+
+        block.appendChild(row);
+      }
+
+      panel.appendChild(block);
+    }
+
+    // Scroll to results
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function escHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Allow Enter key
+  document.getElementById('target-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') startScan();
+  });
+</script>
+</body>
+</html>
